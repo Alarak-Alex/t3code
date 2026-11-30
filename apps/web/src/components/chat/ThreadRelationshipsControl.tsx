@@ -89,8 +89,6 @@ import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadR
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
-import { useRightPanelStore } from "../../rightPanelStore";
-import { EnvironmentSubagentAvatar } from "./V2LifecycleRow";
 
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
@@ -162,10 +160,12 @@ type RemoteSubagent = OrchestrationV2Subagent & {
   readonly remoteChild: OrchestrationV2RemoteTaskChild;
 };
 
+/** A task delegated to a linked environment has no thread here, so it gets its own row kind. */
 type LineageRow = ThreadRelationshipWalkRow | { readonly remote: RemoteSubagent };
 
 const lineageRowStatus = (row: LineageRow) =>
   "remote" in row ? row.remote.status : row.edge.status;
+
 const isFinishedAgentStatus = (status: string | null | undefined) =>
   ["completed", "failed", "error", "cancelled", "interrupted", "idle"].includes(status ?? "");
 
@@ -696,117 +696,44 @@ export function ThreadRelationshipsPanel(props: {
       .map((remote) => ({ remote })),
     ({ remote }) => (isFinishedAgentStatus(remote.status) ? "remotePrevious" : "remoteActive"),
   );
-  const { nativeActive = [], nativePrevious = [] } = groupBy(
-    projected
-      .filter((agent) => agent.childThreadId === null && agent.remoteChild === undefined)
-      .map((native) => ({ native })),
-    ({ native }) => (isFinishedAgentStatus(native.status) ? "nativePrevious" : "nativeActive"),
-  );
-  const activeSubagentCount = active.length + nativeActive.length + remoteActive.length;
-  const completedSubagentCount = previous.length + nativePrevious.length + remotePrevious.length;
-  const totalSubagentCount = activeSubagentCount + completedSubagentCount;
-  const subagentSummaryAvatars: ReadonlyArray<{
-    readonly key: string;
-    readonly providerInstanceId: OrchestrationV2Subagent["providerInstanceId"];
-    readonly driver: OrchestrationV2Subagent["driver"] | undefined;
-    readonly remote: OrchestrationV2RemoteTaskChild | undefined;
-    readonly status: OrchestrationV2Subagent["status"] | undefined;
-  }> = [
-    ...active.map(({ threadId, edge }) => {
-      const agent = subagentsByThreadId.get(threadId);
-      const node = graph.nodes.get(threadId);
-      return {
-        key: threadId,
-        providerInstanceId:
-          agent?.providerInstanceId ??
-          node?.thread?.providerInstanceId ??
-          currentThread?.providerInstanceId ??
-          ("codex" as OrchestrationV2Subagent["providerInstanceId"]),
-        driver:
-          agent?.driver ??
-          providers?.find((candidate) => candidate.instanceId === node?.thread?.providerInstanceId)
-            ?.driver,
-        remote: undefined,
-        status: (edge.status as OrchestrationV2Subagent["status"] | null) ?? agent?.status,
-      };
-    }),
-    ...nativeActive.map(({ native }) => ({
-      key: native.id,
-      providerInstanceId: native.providerInstanceId,
-      driver: native.driver,
-      remote: undefined,
-      status: native.status,
-    })),
-    ...remoteActive.map(({ remote }) => ({
-      key: remote.id,
-      providerInstanceId: remote.providerInstanceId,
-      driver: remote.driver,
-      remote: remote.remoteChild,
-      status: remote.status,
-    })),
-    ...previous.map(({ threadId, edge }) => {
-      const agent = subagentsByThreadId.get(threadId);
-      const node = graph.nodes.get(threadId);
-      return {
-        key: threadId,
-        providerInstanceId:
-          agent?.providerInstanceId ??
-          node?.thread?.providerInstanceId ??
-          currentThread?.providerInstanceId ??
-          ("codex" as OrchestrationV2Subagent["providerInstanceId"]),
-        driver:
-          agent?.driver ??
-          providers?.find((candidate) => candidate.instanceId === node?.thread?.providerInstanceId)
-            ?.driver,
-        remote: undefined,
-        status: (edge.status as OrchestrationV2Subagent["status"] | null) ?? agent?.status,
-      };
-    }),
-    ...nativePrevious.map(({ native }) => ({
-      key: native.id,
-      providerInstanceId: native.providerInstanceId,
-      driver: native.driver,
-      remote: undefined,
-      status: native.status,
-    })),
-    ...remotePrevious.map(({ remote }) => ({
-      key: remote.id,
-      providerInstanceId: remote.providerInstanceId,
-      driver: remote.driver,
-      remote: remote.remoteChild,
-      status: remote.status,
-    })),
-  ].slice(0, 3);
-  const subagentsSummaryLabel =
-    activeSubagentCount > 0 && completedSubagentCount > 0
-      ? gt("{activeCount} active · {completedCount} completed", {
-          activeCount: activeSubagentCount,
-          completedCount: completedSubagentCount,
-        })
-      : activeSubagentCount > 0
-        ? gt("{count} active", { count: activeSubagentCount })
-        : gt("{count} completed", { count: completedSubagentCount });
   const groups: ReadonlyArray<{
     id: string;
     label: string | null;
     rows: ReadonlyArray<LineageRow>;
     expanded: boolean;
-  }> = [{ id: "related", label: null, rows: related, expanded: true }];
+  }> = [
+    { id: "related", label: null, rows: related, expanded: true },
+    { id: "active", label: null, rows: [...active, ...remoteActive], expanded: true },
+    {
+      id: "previous",
+      label: gt("Previous agents"),
+      rows: [...previous, ...remotePrevious],
+      expanded: false,
+    },
+  ];
+  const runningCount =
+    (projection?.subagents.filter(
+      (agent) => agent.childThreadId === null && agent.status === "running",
+    ).length ?? 0) + active.filter(({ edge }) => edge.status === "running").length;
 
   // A linked environment's agent may have delegated this thread from there.
   const delegatedFrom = currentThread?.delegatedFrom;
 
-  const subagentsVisible = props.showLineage && totalSubagentCount > 0;
   const lineageVisible =
     props.showLineage &&
     (related.length > 0 ||
+      active.length > 0 ||
+      previous.length > 0 ||
+      runningCount > 0 ||
+      remoteActive.length > 0 ||
+      remotePrevious.length > 0 ||
       delegatedFrom !== undefined ||
-      // Disconnect lives in this heading, so a thread with only side chats or subagents still shows it.
-      (canDetach && (sideChats.length > 0 || totalSubagentCount > 0)));
+      // Disconnect lives in this heading, so a thread with only side chats still shows it.
+      (canDetach && sideChats.length > 0));
   const sideChatsVisible = props.showSideChats && sideChats.length > 0;
   const runningSideChats = sideChats.filter(({ edge }) => edge.status === "running").length;
 
-  if (!lineageVisible && !subagentsVisible && !sideChatsVisible) {
+  if (!lineageVisible && !sideChatsVisible) {
     return null;
   }
 
@@ -884,11 +811,11 @@ export function ThreadRelationshipsPanel(props: {
   };
 
   const stopSubagent = async (
-    rowId: string,
+    childThreadId: ThreadId,
     agent: Pick<OrchestrationV2Subagent, "id" | "threadId">,
   ) => {
     if (stoppingId !== null) return;
-    setStoppingId(rowId);
+    setStoppingId(childThreadId);
     const result = await interruptTurn({
       environmentId: props.environmentId,
       input: { threadId: agent.threadId, subagentId: agent.id },
@@ -945,7 +872,7 @@ export function ThreadRelationshipsPanel(props: {
       agent &&
       (agent.origin === "app_owned" ||
         (agent.origin === "provider_native" &&
-          (agent.driver === "claudeAgent" || agent.driver === "ompRpc") &&
+          agent.driver === "claudeAgent" &&
           agent.runId != null &&
           agent.nativeTaskRef?.strength === "strong" &&
           agent.nativeTaskRef.nativeId !== null &&
@@ -1175,42 +1102,23 @@ export function ThreadRelationshipsPanel(props: {
 
   return (
     <TooltipProvider>
-      {subagentsVisible ? (
-        <ThreadDetailsSection
-          headingId="thread-details-subagents-heading"
-          title={gt("Subagents")}
-          data-thread-subagents-panel
-        >
-          <ThreadDetailsControl
-            size="sm"
-            variant="ghost"
-            part="row"
-            panel
-            onClick={() => useRightPanelStore.getState().openSubagents(ref)}
-          >
-            <span className="flex shrink-0 items-center -space-x-1.5" aria-hidden>
-              {subagentSummaryAvatars.map((avatar) => (
-                <EnvironmentSubagentAvatar
-                  key={avatar.key}
-                  environmentId={props.environmentId}
-                  providerInstanceId={avatar.providerInstanceId}
-                  driver={avatar.driver}
-                  remote={avatar.remote}
-                  status={totalSubagentCount === 1 ? avatar.status : undefined}
-                />
-              ))}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-left text-xs font-medium text-muted-foreground">
-              {subagentsSummaryLabel}
-            </span>
-          </ThreadDetailsControl>
-        </ThreadDetailsSection>
-      ) : null}
       {lineageVisible ? (
         <ThreadDetailsSection
           headingId="thread-details-lineage-heading"
-          title={gt("Lineage", { $context: "thread details section: parent and child agents" })}
-          showHeading={canDetach || related.length > 0 || delegatedFrom !== undefined}
+          title={
+            runningCount > 0
+              ? gt("Lineage · {runningCount} running", { runningCount })
+              : gt("Lineage", { $context: "thread details section: parent and child agents" })
+          }
+          // A lone "Previous agents" row names itself; the heading returns for status or actions.
+          showHeading={
+            runningCount > 0 ||
+            canDetach ||
+            related.length > 0 ||
+            active.length > 0 ||
+            remoteActive.length > 0 ||
+            delegatedFrom !== undefined
+          }
           data-thread-relationships-panel
           actions={
             canDetach ? (
