@@ -83,7 +83,7 @@ export function RecoveredProviderQueue(props: {
       const draftKey = scopedThreadKey(environmentId, item.threadId);
       const draft = getComposerDraftSnapshot(draftKey);
       if (draft.attachments.length + images.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
-        setError(gt("Make room for the recovered attachments in the composer."));
+        setError(gt`Make room for the recovered attachments in the composer.`);
         throw new Error();
       }
       if (text) appendComposerDraftText(draftKey, draft.text ? `\n\n${text}` : text);
@@ -95,7 +95,7 @@ export function RecoveredProviderQueue(props: {
           image.fileUri ? [removePersistedComposerAttachmentFile(image.fileUri)] : [],
         ),
       );
-      setError((current) => current ?? gt("Could not restore the queue."));
+      setError((current) => current ?? gt`Could not restore the queue.`);
       setStatus("idle");
     } finally {
       busy.current = false;
@@ -103,9 +103,7 @@ export function RecoveredProviderQueue(props: {
   };
   return (
     <View className="mb-3 gap-2 rounded-[20px] border border-border bg-card-alt p-3">
-      <Text className="font-t3-medium text-sm text-foreground">
-        {gt("Oh My Pi queue recovered")}
-      </Text>
+      <Text className="font-t3-medium text-sm text-foreground">{gt`Oh My Pi queue recovered`}</Text>
       {text ? (
         <Text numberOfLines={4} className="text-sm text-foreground-muted">
           {text}
@@ -113,12 +111,12 @@ export function RecoveredProviderQueue(props: {
       ) : null}
       {queue.truncated ? (
         <Text className="text-sm text-foreground-muted">
-          {gt("Some queued messages could not be recovered.")}
+          {gt`Some queued messages could not be recovered.`}
         </Text>
       ) : null}
       {queue.imagesDropped ? (
         <Text className="text-sm text-foreground-muted">
-          {gt("Some queued images could not be recovered.")}
+          {gt`Some queued images could not be recovered.`}
         </Text>
       ) : null}
       {error ? (
@@ -133,10 +131,10 @@ export function RecoveredProviderQueue(props: {
           onPress={() => void restore()}
           label={
             status === "restored"
-              ? gt("Restored to draft")
+              ? gt`Restored to draft`
               : status === "restoring"
-                ? gt("Restoring…")
-                : gt("Restore to draft")
+                ? gt`Restoring…`
+                : gt`Restore to draft`
           }
         />
       ) : null}

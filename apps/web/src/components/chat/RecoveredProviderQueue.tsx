@@ -42,7 +42,7 @@ export function RecoveredProviderQueue(props: {
     setError(null);
     try {
       const connection = readPreparedConnection(environmentId);
-      if (!connection) throw new Error(gt("The environment is not connected."));
+      if (!connection) throw new Error(gt`The environment is not connected.`);
       const files = await prepareRevertedMessageAttachments({
         message: { attachments },
         environmentId,
@@ -56,7 +56,7 @@ export function RecoveredProviderQueue(props: {
         (draft?.images.length ?? 0) + (draft?.files.length ?? 0) + files.length >
         PROVIDER_SEND_TURN_MAX_ATTACHMENTS
       ) {
-        throw new Error(gt("Make room for the recovered attachments in the composer."));
+        throw new Error(gt`Make room for the recovered attachments in the composer.`);
       }
       if (text) store.setPrompt(draftTarget, [draft?.prompt, text].filter(Boolean).join("\n\n"));
       store.addImages(
@@ -74,7 +74,7 @@ export function RecoveredProviderQueue(props: {
       );
       setStatus("restored");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : gt("Could not restore the queue."));
+      setError(cause instanceof Error ? cause.message : gt`Could not restore the queue.`);
       setStatus("idle");
     } finally {
       busy.current = false;

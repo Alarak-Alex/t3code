@@ -224,9 +224,7 @@ function NativeSubagentDetailBody(props: { readonly entry: SubagentListEntry }) 
             {entry.result}
           </div>
         ) : !entry.active ? (
-          <p className="text-xs text-muted-foreground">
-            {gt("Status: {status}", { status: statusLabel })}
-          </p>
+          <p className="text-xs text-muted-foreground">{gt`Status: ${{ status: statusLabel }}`}</p>
         ) : null}
       </div>
     </ScrollArea>
@@ -257,7 +255,7 @@ function SubagentDetailView(props: {
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Back to subagents")}
+          aria-label={gt`Back to subagents`}
           onClick={props.onBack}
         >
           <ArrowLeftIcon />
@@ -281,12 +279,12 @@ function SubagentDetailView(props: {
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Stop subagent {threadTitle}", { threadTitle: entry.title })}
+                aria-label={gt`Stop subagent ${{ threadTitle: entry.title }}`}
                 disabled={props.stoppingId !== null}
                 onClick={() => props.onStop(entry)}
               />
             }
-            label={gt("Stop subagent")}
+            label={gt`Stop subagent`}
           >
             {props.stoppingId === entry.entryId ? (
               <Spinner aria-hidden size="xs" />
@@ -301,11 +299,11 @@ function SubagentDetailView(props: {
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Open subagent in main view")}
+                aria-label={gt`Open subagent in main view`}
                 onClick={() => props.onOpenInMainView(childThreadId)}
               />
             }
-            label={gt("Open in main view")}
+            label={gt`Open in main view`}
           >
             <ArrowUpRightIcon />
           </SharedTooltipTrigger>
@@ -418,7 +416,7 @@ function SubagentRow(props: {
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Stop subagent {threadTitle}", { threadTitle: entry.title })}
+                aria-label={gt`Stop subagent ${{ threadTitle: entry.title }}`}
                 disabled={props.stoppingId !== null}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -426,7 +424,7 @@ function SubagentRow(props: {
                 }}
               />
             }
-            label={gt("Stop subagent")}
+            label={gt`Stop subagent`}
           >
             {props.stoppingId === entry.entryId ? (
               <Spinner aria-hidden size="xs" />
@@ -534,8 +532,8 @@ export function ThreadSubagentsPanel(props: {
     const status = normalizeStatus(rowStatus ?? agent?.status);
     const active = isActiveStatus(rowStatus ?? agent?.status);
     const rawTitle =
-      node?.thread?.title ?? resolvedThreadTitles[threadId] ?? agent?.title ?? gt("Subagent");
-    const title = formatSubagentDisplayTitle(rawTitle) || gt("Subagent");
+      node?.thread?.title ?? resolvedThreadTitles[threadId] ?? agent?.title ?? gt`Subagent`;
+    const title = formatSubagentDisplayTitle(rawTitle) || gt`Subagent`;
     const providerInstanceId = agent?.providerInstanceId ?? node?.thread?.providerInstanceId;
     const provider = providers?.find((candidate) => candidate.instanceId === providerInstanceId);
     const driver = agent?.driver ?? provider?.driver;
@@ -580,8 +578,8 @@ export function ThreadSubagentsPanel(props: {
     const rawTitle =
       agent.title && agent.title !== "task"
         ? agent.title
-        : agent.prompt || agent.title || gt("Subagent");
-    const title = formatSubagentDisplayTitle(rawTitle) || gt("Subagent");
+        : agent.prompt || agent.title || gt`Subagent`;
+    const title = formatSubagentDisplayTitle(rawTitle) || gt`Subagent`;
     const providerEnvId = agent.remoteChild?.environmentId ?? threadRef.environmentId;
     const provider = providersByEnvironment
       .get(providerEnvId)
@@ -642,7 +640,7 @@ export function ThreadSubagentsPanel(props: {
     });
     setStoppingId(null);
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: gt("Could not stop subagent") });
+      toastManager.add({ type: "error", title: gt`Could not stop subagent` });
     }
   };
 
@@ -688,7 +686,7 @@ export function ThreadSubagentsPanel(props: {
             id="subagents-active-heading"
             className="px-2.5 text-xs font-medium text-muted-foreground"
           >
-            {gt("Active · {count}", { count: activeEntries.length })}
+            {gt`Active · ${{ count: activeEntries.length }}`}
           </h3>
           {activeEntries.length === 0 ? (
             <p className="px-2.5 py-1 text-xs text-muted-foreground/75">
@@ -717,7 +715,7 @@ export function ThreadSubagentsPanel(props: {
               id="subagents-completed-heading"
               className="px-2.5 text-xs font-medium text-muted-foreground"
             >
-              {gt("Completed · {count}", { count: completedEntries.length })}
+              {gt`Completed · ${{ count: completedEntries.length }}`}
             </h3>
             <ul className="flex flex-col gap-0.5">
               {visibleCompleted.map((entry) => (

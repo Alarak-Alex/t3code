@@ -793,7 +793,7 @@ function ThreadDetailBody(
           .join(" · "),
         onPress: () =>
           Dialog.alert(
-            extensionProvider?.displayName ?? gt("Provider"),
+            extensionProvider?.displayName ?? gt`Provider`,
             props.extensionStatuses?.map((status) => status.text).join("\n\n"),
           ),
       }
