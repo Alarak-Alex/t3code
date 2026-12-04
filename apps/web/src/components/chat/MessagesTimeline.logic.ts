@@ -1324,7 +1324,7 @@ function deriveTurnFolds(input: {
     const lastSteerIndex =
       group.steerSegments.findLast(({ startIndex }) => startIndex <= terminalEntryIndex)
         ?.startIndex ?? 0;
-    const lastToolIndex = group.terminalEntry
+    const lastToolIndex = terminalEntry
       ? group.entries.findLastIndex(
           (entry, index) =>
             index >= lastSteerIndex &&
