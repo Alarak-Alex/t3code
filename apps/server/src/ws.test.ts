@@ -3268,7 +3268,16 @@ const makeAcpRegistryClient = Effect.fn("test.makeAcpRegistryClient")(function* 
       listSessions: () =>
         options.nativeSessions?.canList
           ? Effect.sync(() => calls.push("listSessions")).pipe(
-              Effect.as({ instance, listed: { sessions: [], nextCursor: null } }),
+              Effect.as({
+                instance,
+                listed: {
+                  sessions: [],
+                  nextCursor: null,
+                  canLoad: false,
+                  canResume: false,
+                  canDelete: false,
+                },
+              }),
             )
           : Effect.fail(
               new AcpRegistryOperationError({

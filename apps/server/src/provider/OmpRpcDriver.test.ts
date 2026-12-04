@@ -73,6 +73,10 @@ const makeOmpSpawner = (sessionFile = "/sessions/fixture.jsonl") => {
         pid: ChildProcessSpawner.ProcessId(999_999_999),
         exitCode:
           output === undefined ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+        exitStatus:
+          output === undefined
+            ? Effect.never
+            : Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
         isRunning: Effect.succeed(output === undefined),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
