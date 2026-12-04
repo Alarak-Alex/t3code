@@ -699,8 +699,10 @@ describe("MessagesTimeline work rows", () => {
         expect(screen.text()).toContain("Final implementation report");
         expect(screen.text()).toContain("Follow-up explanation");
         expect(screen.text()).not.toContain("Old interrupted progress");
+        __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sideThreadOpenTarget: "main" });
+        onTestFinished(() => __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS));
         await click(screen.buttons("Open Simplify delivery")[0]!);
-        // A subagent's card says how it was clicked, so it opens beside the thread or in its place.
+        // The primary click follows the configured destination.
         expect(onOpenThread).toHaveBeenCalledWith(childThreadId, undefined, "primary");
       } else if (source === "legacy") {
         expect(screen.text()).toContain("Old interrupted progress");
