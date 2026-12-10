@@ -452,7 +452,9 @@ function SubagentRowItem(props: {
   const title = formatSubagentDisplayTitle(
     nonEmptyTitle(workflowGroup?.workflow.workflowName) ??
       nonEmptyTitle(childShell?.title) ??
-      nonEmptyTitle(subagent?.title) ??
+      (subagent?.driver === "ompRpc" && subagent.title === "task"
+        ? null
+        : nonEmptyTitle(subagent?.title)) ??
       (subagent && subagent.prompt.trim().length > 0 ? promptTitle(subagent.prompt) : null) ??
       gt`Subagent`,
   );
@@ -904,19 +906,28 @@ function EnabledThreadSubagentsPanel({
     });
     const title = formatSubagentDisplayTitle(
       (agent.title === "task" ? null : nonEmptyTitle(agent.title)) ??
-        (agent.prompt.trim() ? promptTitle(agent.prompt) : gt`Subagent`),
+        (!agent.promptOmitted && agent.prompt.trim() ? promptTitle(agent.prompt) : gt`Subagent`),
     );
     return (
       <div className="flex h-full min-h-0 flex-col" data-testid="subagent-detail-view">
         <div className="flex min-w-0 items-center gap-2 border-b border-border p-2">
-          <Button variant="ghost" size="icon-xs" aria-label={gt`Back to subagents`}
-            onClick={() => useRightPanelStore.getState().openSubagents(threadRef)}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={gt`Back to subagents`}
+            onClick={() => useRightPanelStore.getState().openSubagents(threadRef)}
+          >
             <ArrowLeftIcon aria-hidden />
           </Button>
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
           {target ? (
-            <Button variant="ghost" size="icon-xs" aria-label={gt`Stop subagent ${{ threadTitle: title }}`}
-              disabled={stoppingId !== null} onClick={() => void stopTarget(agent.id, target)}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={gt`Stop subagent ${{ threadTitle: title }}`}
+              disabled={stoppingId !== null}
+              onClick={() => void stopTarget(agent.id, target)}
+            >
               <SquareIcon aria-hidden />
             </Button>
           ) : null}
@@ -924,7 +935,9 @@ function EnabledThreadSubagentsPanel({
         <ScrollArea scrollFade className="min-h-0 flex-1">
           <div className="flex flex-col gap-4 p-4 text-sm whitespace-pre-wrap break-words">
             {agent.promptOmitted || !agent.prompt ? null : <p>{agent.prompt}</p>}
-            <p className="text-muted-foreground">{threadRelationshipStatusLabel(selected.status, m)}</p>
+            <p className="text-muted-foreground">
+              {threadRelationshipStatusLabel(selected.status, m)}
+            </p>
             {selected.active && agent.progress ? <p>{agent.progress}</p> : null}
             {agent.resultOmitted || !agent.result ? null : <p>{agent.result}</p>}
           </div>

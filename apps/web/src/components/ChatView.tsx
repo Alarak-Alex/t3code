@@ -4728,7 +4728,6 @@ export default function ChatView(props: ChatViewProps) {
           subagentsAvailable={subagentsSurfaceAvailable}
           subagentsStatus={subagentsTabStatus}
           sideChatAvailable={sideChat.available}
-          subagentsAvailable={isServerThread}
           sideChatDisabledReason={sideChatDisabledReason}
         >
           {rightPanelContent}

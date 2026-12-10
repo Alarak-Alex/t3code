@@ -256,12 +256,22 @@ describe("resolveSubagentStopTarget", () => {
     },
   };
 
-  it("targets a supported native task without interrupting its parent run", () => {
-    expect(resolveSubagentStopTarget(native)).toEqual({
-      kind: "subagent",
-      input: { threadId: native.threadId, subagentId: native.id },
-    });
-  });
+  it.each(["claudeAgent", "ompRpc"])(
+    "targets a native %s task without interrupting its parent",
+    (kind) => {
+      const driver = ProviderDriverKind.make(kind);
+      expect(
+        resolveSubagentStopTarget({
+          ...native,
+          driver,
+          nativeTaskRef: { ...native.nativeTaskRef, driver },
+        }),
+      ).toEqual({
+        kind: "subagent",
+        input: { threadId: native.threadId, subagentId: native.id },
+      });
+    },
+  );
 
   it("hides native Stop when the task cannot be identified or stopped", () => {
     expect(resolveSubagentStopTarget({ ...native, nativeTaskRef: null })).toBeNull();

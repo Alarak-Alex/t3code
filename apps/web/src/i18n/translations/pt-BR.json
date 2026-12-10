@@ -23215,8 +23215,6 @@
   "1d28859f957f9a4b": "Usado",
   "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"],
   "18a63aa368f31fe3": "Sent directly to the extension that requested it",
-  "596a7d87cc690896": "Subagents are only available from a thread.",
-  "60a31f7cb24c1cc8": "Inspect running and completed subagents.",
   "85ee92c856653427": "Make room for the recovered attachments in the composer.",
   "d27aee6a413d7c2c": "Could not restore the queue.",
   "ad1c6ad35a98af57": "Oh My Pi queue recovered",
@@ -23225,25 +23223,5 @@
   "05ec25511a7afaae": "Restored to draft",
   "2fafcb0f60e12c13": "Restoring…",
   "ea3aae745fbb6f40": "Restore to draft",
-  "72e7894896456738": "Submit",
-  "95fc595274fe6740": [
-    "Status: ",
-    [
-      "status"
-    ]
-  ],
-  "20fb0cfda0a194b8": "Open subagent in main view",
-  "e205ae2b344559aa": [
-    "Active · ",
-    [
-      "count"
-    ]
-  ],
-  "73be52781ed1ada4": [
-    "Completed · ",
-    [
-      "count"
-    ]
-  ],
-  "3c056404ac8ca806": "No active subagents"
+  "72e7894896456738": "Submit"
 }
