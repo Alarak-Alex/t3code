@@ -5,12 +5,8 @@ import { AgentElapsed } from "./AgentElapsed";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
 import { use, type ReactNode } from "react";
 import { useThreadShell, useProject } from "../../state/entities";
-import {
-  resolveSideThreadOpenTarget,
-  type SideThreadOpenIntent,
-} from "@t3tools/client-runtime/side-thread";
+import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { getClientSettings } from "../../hooks/useSettings";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
@@ -19,6 +15,8 @@ import { scopeThreadRef, scopeProjectRef } from "@t3tools/client-runtime/environ
 import { environmentThreadDetails } from "../../state/threads";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { MiddleTruncate } from "../ui/middle-truncate";
+import ChatMarkdown from "../ChatMarkdown";
+import { sliceThoughtPreviewSource } from "./TimelineWorkEntryRow.logic";
 import * as DateTime from "effect/DateTime";
 import { WorkLogRow } from "./WorkLog";
 import {
@@ -444,6 +442,8 @@ export function SubagentNotificationLink(props: {
   );
 }
 
+const SUBAGENT_DETAIL_PREVIEW_MAX_LENGTH = 2_048;
+
 function SubagentTimelineLink(props: {
   readonly parentRef: ScopedThreadRef;
   readonly subagentId: NodeId;
@@ -484,29 +484,13 @@ function SubagentTimelineLink(props: {
   const canOpen = use(SideThreadsOpenContext);
   const open = !canOpen
     ? null
-    : (intent: SideThreadOpenIntent) => {
-        const target = resolveSideThreadOpenTarget({
-          preference: getClientSettings().sideThreadOpenTarget,
-          intent,
-          panelAvailable: true,
-        });
-        if (target === "panel") {
-          useRightPanelStore
-            .getState()
-            .openSubagents(props.parentRef, threadId ?? props.subagentId);
-          return;
-        }
-        if (threadId !== null) {
-          props.onOpenThread(threadId, undefined, intent);
-          return;
-        }
-        if (remoteOpener !== null) {
-          remoteOpener.open(intent);
-          return;
-        }
-        useRightPanelStore.getState().openSubagents(props.parentRef, props.subagentId);
-      };
-  const panel = true;
+    : threadId !== null
+      ? (intent: SideThreadOpenIntent) => props.onOpenThread(threadId, undefined, intent)
+      : (remoteOpener?.open ??
+        (remote === undefined
+          ? () => useRightPanelStore.getState().openSubagents(props.parentRef, props.subagentId)
+          : null));
+  const panel = remote === undefined || threadId !== null || remoteOpener?.mode === "linked";
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
   const statusLabel = props.event?.label ?? m(subagentStatusVisual(liveStatus).label);
@@ -552,7 +536,21 @@ function SubagentTimelineLink(props: {
           ) : detail.includes("/") && !detail.includes(" ") ? (
             <MiddleTruncate value={detail} showTitle={false} className="flex" />
           ) : (
-            <span className="block truncate">{detail}</span>
+            <span className="block truncate">
+              <ChatMarkdown
+                inline
+                text={sliceThoughtPreviewSource(rawDetail ?? detail)}
+                cwd={undefined}
+                parseRawHtml={false}
+                extensions={{
+                  preview: {
+                    fallback: detail,
+                    maxLength: SUBAGENT_DETAIL_PREVIEW_MAX_LENGTH,
+                    html: "text",
+                  },
+                }}
+              />
+            </span>
           )}
         </span>
       </span>

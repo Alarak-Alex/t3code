@@ -379,6 +379,7 @@ function SecretRequestField(props: {
           data-1p-ignore
           data-lpignore="true"
           data-bwignore
+          className="[&::-ms-reveal]:hidden"
           placeholder={input.placeholder}
           value={props.value}
           disabled={props.disabled}
