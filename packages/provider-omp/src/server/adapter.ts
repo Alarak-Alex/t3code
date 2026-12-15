@@ -31,15 +31,15 @@ import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSe
 import { withAgentDeviceEnvironment } from "@t3tools/provider-core/server/mcpSession";
 import {
   resumeTurnInput,
-  type ProviderAdapterV2,
-  type ProviderAdapterV2Event,
-  type ProviderAdapterV2ForkThreadInput,
-  type ProviderAdapterV2OpenSessionInput,
-  type ProviderAdapterV2ReadThreadSnapshotInput,
-  type ProviderAdapterV2RollbackThreadInput,
-  type ProviderAdapterV2SessionRuntime,
-  type ProviderAdapterV2SteerInput,
-  type ProviderAdapterV2TurnInput,
+  type ProviderAdapter,
+  type ProviderAdapterEvent,
+  type ProviderAdapterForkThreadInput,
+  type ProviderAdapterOpenSessionInput,
+  type ProviderAdapterReadThreadSnapshotInput,
+  type ProviderAdapterRollbackThreadInput,
+  type ProviderAdapterSessionRuntime,
+  type ProviderAdapterSteerInput,
+  type ProviderAdapterTurnInput,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import { ProviderHost } from "@t3tools/provider-core/server/ProviderHost";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
@@ -122,7 +122,7 @@ function extractOmpSubagentOutput(progress: Record<string, unknown>): string | n
 }
 
 interface ActiveTurn {
-  input: ProviderAdapterV2TurnInput;
+  input: ProviderAdapterTurnInput;
   turn: OrchestrationV2ProviderTurn;
   done: Deferred.Deferred<void>;
   rows: Map<string, OrchestrationV2TurnItem>;
@@ -155,7 +155,7 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
   const mcpSessions = yield* McpProviderSessions;
 
   const openSession = Effect.fn("OmpAdapter.openSession")(function* (
-    input: ProviderAdapterV2OpenSessionInput,
+    input: ProviderAdapterOpenSessionInput,
   ) {
     if (!options.enabled) return yield* unsupported("disabled instances");
     const approvalMode = ompApprovalMode(input.runtimePolicy.runtimeMode);
@@ -202,8 +202,8 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
     const hostTools = yield* makeOmpHostTools(input.threadId, options.instanceId, rpc, mcpSessions);
     if (host.trackAgent)
       yield* Effect.acquireRelease(Effect.sync(host.trackAgent), (stop) => Effect.sync(stop));
-    const events = yield* Queue.unbounded<ProviderAdapterV2Event>();
-    const emit = (event: ProviderAdapterV2Event) => Queue.offer(events, event).pipe(Effect.asVoid);
+    const events = yield* Queue.unbounded<ProviderAdapterEvent>();
+    const emit = (event: ProviderAdapterEvent) => Queue.offer(events, event).pipe(Effect.asVoid);
     const getState = () => rpc.request({ type: "get_state" }).pipe(Effect.map(record));
     let initial = yield* getState();
     if (options.onCommandsUpdated) {
@@ -1359,8 +1359,8 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
     );
 
     const resolvePrompt = Effect.fnUntraced(function* (args: {
-      message: ProviderAdapterV2TurnInput["message"];
-      appContext?: ProviderAdapterV2TurnInput["appContext"] | undefined;
+      message: ProviderAdapterTurnInput["message"];
+      appContext?: ProviderAdapterTurnInput["appContext"] | undefined;
     }) {
       if (/^\s*\/security(?:\s|$)/iu.test(args.message.text)) {
         return yield* unsupported("the native security workflow");
@@ -1459,7 +1459,7 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
       command: NonNullable<ReturnType<typeof readSessionCommand>>,
       key: string,
       steering: boolean,
-      message?: ProviderAdapterV2SteerInput["message"],
+      message?: ProviderAdapterSteerInput["message"],
     ) {
       const reply = (text: string) =>
         active === run ? publishLocalText(run, key, text) : Effect.void;
@@ -1562,7 +1562,7 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
       }
     });
 
-    const start = Effect.fnUntraced(function* (args: ProviderAdapterV2TurnInput, compact = false) {
+    const start = Effect.fnUntraced(function* (args: ProviderAdapterTurnInput, compact = false) {
       if (runtimeError) return yield* runtimeError;
       if (active) return yield* ompProtocolError("Oh My Pi is already running a turn");
       if (
@@ -1710,7 +1710,7 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
     });
 
     const forkThread = Effect.fn("OmpAdapter.forkThread")(function* (
-      request: ProviderAdapterV2ForkThreadInput,
+      request: ProviderAdapterForkThreadInput,
     ) {
       if (active) return yield* ompProtocolError("Wait for Oh My Pi to finish before forking");
       const source = request.sourceProviderThread;
@@ -1801,7 +1801,7 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
     });
     const readThreadSnapshot = Effect.fn("OmpAdapter.readThreadSnapshot")(function* ({
       providerThread,
-    }: ProviderAdapterV2ReadThreadSnapshotInput) {
+    }: ProviderAdapterReadThreadSnapshotInput) {
       const bound = yield* bind(providerThread);
       const result = record(yield* rpc.request({ type: "get_messages" }));
       const messages: OrchestrationV2ConversationMessage[] = [];
@@ -1852,7 +1852,7 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
       startTurn: (args) => start(args),
       resumeTurn: (args) => start(resumeTurnInput(args)),
       compactThread: (args) => start(args, true),
-      steerTurn: Effect.fn("OmpAdapter.steerTurn")(function* (args: ProviderAdapterV2SteerInput) {
+      steerTurn: Effect.fn("OmpAdapter.steerTurn")(function* (args: ProviderAdapterSteerInput) {
         const run = active;
         if (!run || run.turn.id !== args.providerTurnId)
           return yield* ompProtocolError("This Oh My Pi turn is no longer active");
@@ -1986,7 +1986,7 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
       rollbackThread: Effect.fn("OmpAdapter.rollbackThread")(function* ({
         providerThread,
         target,
-      }: ProviderAdapterV2RollbackThreadInput) {
+      }: ProviderAdapterRollbackThreadInput) {
         if (active)
           return yield* ompProtocolError("Wait for Oh My Pi to finish before rolling back");
         if (target.type === "thread_start") {
@@ -2011,7 +2011,7 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
         return yield* readThreadSnapshot({ providerThread });
       }),
       forkThread,
-    } satisfies ProviderAdapterV2SessionRuntime;
+    } satisfies ProviderAdapterSessionRuntime;
   });
   return {
     instanceId: options.instanceId,
@@ -2019,5 +2019,5 @@ export const makeOmpAdapter = Effect.fn("OmpAdapter.make")(function* (options: {
     getCapabilities: () => Effect.succeed(ompCapabilities),
     planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
     openSession,
-  } satisfies ProviderAdapterV2["Service"];
+  } satisfies ProviderAdapter["Service"];
 });

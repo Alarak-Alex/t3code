@@ -2,8 +2,11 @@ import {
   AcpRegistryOperationError,
   CommandId,
   ThreadId,
+  type AcpRegistryDeleteSessionInput,
+  type AcpRegistryDeleteSessionResult,
   type AcpRegistryImportSessionInput,
   type AcpRegistryImportSessionResult,
+  type AcpRegistryListSessionsInput,
   type AcpRegistryListSessionsResult,
   type Project,
   type ProjectId,
@@ -50,22 +53,17 @@ export class AcpRegistrySessions extends Context.Service<
       },
       AcpRegistryOperationError
     >;
-    readonly listSessions: (input: {
-      readonly instanceId: ProviderInstanceId;
-      readonly cwd: string;
-      readonly cursor?: string;
-    }) => Effect.Effect<
-      {
-        readonly instance: ProviderInstance;
-        readonly listed: AcpRegistryListSessionsResult;
-      },
-      AcpRegistryOperationError
-    >;
     readonly findOwner: (input: {
       readonly driver: ProviderDriverKind;
       readonly instanceId: ProviderInstanceId;
       readonly sessionId: string;
     }) => Effect.Effect<ThreadId | null, AcpRegistryOperationError>;
+    readonly listSessions: (
+      input: AcpRegistryListSessionsInput,
+    ) => Effect.Effect<AcpRegistryListSessionsResult, AcpRegistryOperationError>;
+    readonly deleteSession: (
+      input: AcpRegistryDeleteSessionInput,
+    ) => Effect.Effect<AcpRegistryDeleteSessionResult, AcpRegistryOperationError>;
     /**
      * Binds a native ACP session to a T3 thread and copies its history in. Importing a
      * session whose thread still lacks its history repairs that thread instead.
@@ -161,24 +159,6 @@ const make = Effect.gen(function* () {
       });
     }
     return { instance, manager: instance.acpSessionManagement };
-  });
-
-  const listSessions = Effect.fn("AcpRegistrySessions.listSessions")(function* (input: {
-    instanceId: ProviderInstanceId;
-    cwd: string;
-    cursor?: string;
-  }) {
-    const instance = yield* providerInstance(input.instanceId);
-    const catalog = instance.nativeSessionCatalog ?? instance.acpSessionManagement;
-    const snapshot = yield* instance.snapshot.getSnapshot;
-    if (catalog === undefined || snapshot.nativeSessions?.canList !== true) {
-      return yield* new AcpRegistryOperationError({
-        reason: "session_list_unsupported",
-        message: "The provider does not advertise native session listing.",
-      });
-    }
-    const listed = yield* catalog.listSessions(input);
-    return { instance, listed };
   });
 
   const importSession = Effect.fn("AcpRegistrySessions.importSession")(function* (
@@ -315,11 +295,111 @@ const make = Effect.gen(function* () {
     return { threadId: launchedThreadId, imported: true } as const;
   }, coordinator.withSessionMutation);
 
+  const listSessions = Effect.fn("AcpRegistrySessions.listSessions")(function* (
+    input: AcpRegistryListSessionsInput,
+  ) {
+    const targetProject = yield* project(input.projectId);
+    const instance = yield* providerInstance(input.instanceId);
+    const catalog = instance.nativeSessionCatalog ?? instance.acpSessionManagement;
+    // Only a probed agent advertises listing, so a read never installs or first-starts one.
+    const snapshot = yield* instance.snapshot.getSnapshot;
+    if (catalog === undefined || snapshot.nativeSessions?.canList !== true) {
+      return yield* new AcpRegistryOperationError({
+        reason: "session_list_unsupported",
+        message: "The provider does not advertise native session listing.",
+      });
+    }
+    const listed = yield* catalog.listSessions({
+      cwd: targetProject.workspaceRoot,
+      ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    });
+    const sessions = yield* Effect.forEach(
+      listed.sessions,
+      (session) => {
+        const idInput = {
+          driver: instance.driverKind,
+          instanceId: input.instanceId,
+          sessionId: session.sessionId,
+        };
+        return findOwner(idInput).pipe(
+          Effect.flatMap((owner) => {
+            const threadId = owner ?? importedThreadId(idInput);
+            return threadManagement.getThreadShell(threadId).pipe(
+              Effect.map((thread) => ({
+                ...session,
+                importedThreadId: thread === null ? null : threadId,
+                ...(thread !== null &&
+                AgentSessionImporter.isNativeHistoryPending({
+                  historyOrigin: thread.historyOrigin,
+                  hasRun: thread.latestRunId !== null,
+                })
+                  ? { nativeHistoryPending: true }
+                  : {}),
+              })),
+              Effect.mapError(
+                (cause) =>
+                  new AcpRegistryOperationError({
+                    reason: "session_import_failed",
+                    message: "Could not inspect existing imported ACP sessions.",
+                    cause,
+                  }),
+              ),
+            );
+          }),
+        );
+      },
+      { concurrency: 16 },
+    );
+    return { ...listed, sessions };
+  });
+
+  const deleteSession = Effect.fn("AcpRegistrySessions.deleteSession")(function* (
+    input: AcpRegistryDeleteSessionInput,
+  ) {
+    const targetProject = yield* project(input.projectId);
+    const { instance, manager } = yield* sessionManager(input.instanceId);
+    const snapshot = yield* instance.snapshot.getSnapshot;
+    if (snapshot.nativeSessions?.canDelete !== true) {
+      return yield* new AcpRegistryOperationError({
+        reason: "session_delete_unsupported",
+        message: "The ACP agent does not advertise session deletion.",
+      });
+    }
+    const idInput = {
+      driver: instance.driverKind,
+      instanceId: input.instanceId,
+      sessionId: input.sessionId,
+    };
+    const threadId = (yield* findOwner(idInput)) ?? importedThreadId(idInput);
+    const importedThread = yield* threadManagement.getThreadShell(threadId).pipe(
+      Effect.mapError(
+        (cause) =>
+          new AcpRegistryOperationError({
+            reason: "session_delete_failed",
+            message: "Could not inspect the imported ACP session mapping.",
+            cause,
+          }),
+      ),
+    );
+    if (importedThread !== null) {
+      return yield* new AcpRegistryOperationError({
+        reason: "session_delete_failed",
+        message: "Delete the imported T3 thread before deleting its native ACP session.",
+      });
+    }
+    yield* manager.deleteSession({
+      cwd: targetProject.workspaceRoot,
+      sessionId: input.sessionId,
+    });
+    return { deleted: true } as const;
+  }, coordinator.withSessionMutation);
+
   return AcpRegistrySessions.of({
     project,
     sessionManager,
-    listSessions,
     findOwner,
+    listSessions,
+    deleteSession,
     importSession,
   });
 });
