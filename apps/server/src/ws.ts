@@ -3445,9 +3445,7 @@ const layerWsRpc = (
         const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
         const relayClient = yield* RelayClient.RelayClient;
         // Webhook URLs start agents; expose them only to operate-scoped sessions while keeping tasks readable.
-        const withVisibleWebhookUrls = (
-          result: ScheduledTaskListResult,
-        ): ScheduledTaskListResult =>
+        const withVisibleWebhookUrls = (result: ScheduledTaskListResult): ScheduledTaskListResult =>
           currentSession.scopes.includes(AuthOrchestrationOperateScope)
             ? result
             : {

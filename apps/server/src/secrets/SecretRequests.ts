@@ -197,13 +197,18 @@ const make = Effect.gen(function* () {
       }
       const session = yield* sessions.value
         .get(sessionId)
-        .pipe(Effect.mapError(() => new SecretRequestError({ reason: "agent_stopped" })));
+        .pipe(
+          Effect.mapError((cause) => new SecretRequestError({ reason: "agent_stopped", cause })),
+        );
       const respond = Option.isSome(session) ? session.value.respondToPrivateInput : undefined;
       if (!respond) return yield* new SecretRequestError({ reason: "agent_stopped" });
       return yield* respond({
         itemId: item.id,
         ...(answer.type === "provider" ? { values: Redacted.value(answer.values) } : {}),
-      }).pipe(Effect.mapError(() => new SecretRequestError({ reason: "provider_rejected" })));
+      }).pipe(
+        // oxlint-disable-next-line t3code/require-error-cause -- a provider error can echo private form values into the RPC response
+        Effect.mapError(() => new SecretRequestError({ reason: "provider_rejected" })),
+      );
     }
     if (input.answer.type === "provider") {
       return yield* new SecretRequestError({ reason: "fields_mismatch" });

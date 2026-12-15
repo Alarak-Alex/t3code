@@ -66,12 +66,13 @@ const runId = RunId.make("run-1");
 const rootNodeId = NodeId.make("node-root");
 const attemptId = RunAttemptId.make("attempt-1");
 const providerTurnId = ProviderTurnId.make("provider-turn-1");
+const cwd = process.cwd();
 
 const stubAdapter = makeScriptedProviderAdapter({
   instanceId,
   driver,
   model: modelSelection.model,
-  cwd: "/repo",
+  cwd,
   capabilities: CodexProviderCapabilities,
   turns: [],
 });
@@ -274,7 +275,7 @@ const withService = <A, E>(
           driver,
           providerInstanceId: instanceId,
           status: "ready",
-          cwd: "/repo",
+          cwd,
           model: modelSelection.model,
           capabilities: CodexProviderCapabilities,
           createdAt: now,
@@ -425,7 +426,7 @@ const withService = <A, E>(
           threadId: requestThreadId,
           providerSessionId,
           modelSelection,
-          runtimePolicy: { cwd: "/repo", runtimeMode: "full-access", interactionMode: "default" },
+          runtimePolicy: { cwd, runtimeMode: "full-access", interactionMode: "default" },
         });
       }
       const service = yield* SecretRequests.SecretRequests;

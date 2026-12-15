@@ -40,7 +40,7 @@ export function RecoveredProviderQueue(props: {
     busy.current = true;
     setStatus("restoring");
     setError(null);
-    try {
+    const restoreDraft = async () => {
       const connection = readPreparedConnection(environmentId);
       if (!connection) throw new Error(gt`The environment is not connected.`);
       const files = await prepareRevertedMessageAttachments({
@@ -73,12 +73,15 @@ export function RecoveredProviderQueue(props: {
         { allowDuplicates: true },
       );
       setStatus("restored");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : gt`Could not restore the queue.`);
-      setStatus("idle");
-    } finally {
-      busy.current = false;
-    }
+    };
+    await restoreDraft()
+      .catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : gt`Could not restore the queue.`);
+        setStatus("idle");
+      })
+      .finally(() => {
+        busy.current = false;
+      });
   };
   return (
     <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-card p-3 text-sm">

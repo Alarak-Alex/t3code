@@ -38,8 +38,7 @@ const layer = Layer.mergeAll(
   TestProviderHost.layer({ runBackgroundWork: false }),
   IdAllocator.layer,
   McpProviderSessions.layer,
-  NodeCrypto.layer,
-).pipe(Layer.provideMerge(NodeServices.layer));
+).pipe(Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)));
 
 const makeOmpSpawner = (sessionFile = "/sessions/fixture.jsonl") => {
   const requests: Array<Record<string, unknown>> = [];

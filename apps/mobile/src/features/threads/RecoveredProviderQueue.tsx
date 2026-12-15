@@ -45,7 +45,7 @@ export function RecoveredProviderQueue(props: {
     setStatus("restoring");
     setError(null);
     const images: DraftComposerImageAttachment[] = [];
-    try {
+    const restoreDraft = async () => {
       const signal = AbortSignal.timeout(30_000);
       for (const attachment of attachments) {
         const url = await refreshAssetUrl(
@@ -61,24 +61,20 @@ export function RecoveredProviderQueue(props: {
         if (!url) throw new Error();
         const cache = await downloadAttachmentForPreview({ url, attachment, signal });
         if (!cache) throw new Error();
-        try {
-          const uri = await persistComposerAttachmentFile(
-            cache.uri,
-            attachment.name,
-            attachment.sizeBytes,
-          );
-          images.push({
-            id: attachment.id,
-            name: attachment.name,
-            mimeType: attachment.mimeType,
-            sizeBytes: attachment.sizeBytes,
-            type: "image",
-            fileUri: uri,
-            previewUri: uri,
-          });
-        } finally {
-          cache.dispose();
-        }
+        const uri = await persistComposerAttachmentFile(
+          cache.uri,
+          attachment.name,
+          attachment.sizeBytes,
+        ).finally(cache.dispose);
+        images.push({
+          id: attachment.id,
+          name: attachment.name,
+          mimeType: attachment.mimeType,
+          sizeBytes: attachment.sizeBytes,
+          type: "image",
+          fileUri: uri,
+          previewUri: uri,
+        });
       }
       const draftKey = scopedThreadKey(environmentId, item.threadId);
       const draft = getComposerDraftSnapshot(draftKey);
@@ -89,17 +85,20 @@ export function RecoveredProviderQueue(props: {
       if (text) appendComposerDraftText(draftKey, draft.text ? `\n\n${text}` : text);
       appendComposerDraftAttachments(draftKey, images, { restore: true });
       setStatus("restored");
-    } catch {
-      await Promise.allSettled(
-        images.flatMap((image) =>
-          image.fileUri ? [removePersistedComposerAttachmentFile(image.fileUri)] : [],
-        ),
-      );
-      setError((current) => current ?? gt`Could not restore the queue.`);
-      setStatus("idle");
-    } finally {
-      busy.current = false;
-    }
+    };
+    await restoreDraft()
+      .catch(async () => {
+        await Promise.allSettled(
+          images.flatMap((image) =>
+            image.fileUri ? [removePersistedComposerAttachmentFile(image.fileUri)] : [],
+          ),
+        );
+        setError((current) => current ?? gt`Could not restore the queue.`);
+        setStatus("idle");
+      })
+      .finally(() => {
+        busy.current = false;
+      });
   };
   return (
     <View className="mb-3 gap-2 rounded-[20px] border border-border bg-card-alt p-3">
