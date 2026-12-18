@@ -2,7 +2,7 @@ import {
   officialAcpRegistryIconUrlForAgentId,
   ProviderDriverKind,
   resolveOfficialAcpRegistryIconUrl,
-  type AcpRegistryOperationError,
+  AcpRegistryOperationError,
   type AcpRegistryProbeModel,
   type CustomModelSetting,
   type ServerProvider,
@@ -28,11 +28,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import {
-  ACP_REGISTRY_PROVIDER,
-  createAcpRegistryAdapter,
-  type AcpRegistryAdapterDriverEnv,
-} from "./adapter.ts";
-import { makeAcpRegistryTextGeneration } from "./textGeneration.ts";
+  makeLazyProviderAdapter,
+  makeLazyProviderTextGeneration,
+} from "@t3tools/provider-core/server/lazyAdapter";
+import { acpSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import type { AcpRegistryAdapterDriverEnv } from "./adapter.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
@@ -52,24 +52,16 @@ import {
   makeProviderSnapshotSettingsSource,
   type ProviderSnapshotSettings,
 } from "@t3tools/provider-core/server/snapshotSettings";
-import {
-  type AcpRegistryAvailableCommands,
-  type AcpRegistryConfigurationProbe,
-  type AcpRegistryConfigurationProbeResult,
-  type AcpRegistryLiveConfiguration,
-  type AcpRegistryModelDiscovery,
-  deleteAcpRegistrySession,
-  disableAcpRegistryProvider,
-  listAcpRegistrySessions,
-  listAcpRegistryProviders,
-  logoutAcpRegistry,
-  probeAcpRegistryConfiguration,
-  setAcpRegistryProvider,
+import type {
+  AcpRegistryAvailableCommands,
+  AcpRegistryConfigurationProbe,
+  AcpRegistryConfigurationProbeResult,
+  AcpRegistryLiveConfiguration,
+  AcpRegistryModelDiscovery,
 } from "./probe.ts";
 import { makeAcpRegistrySessionPages } from "./sessionPages.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
-import * as AcpRegistryAuth from "./auth.ts";
 import * as AcpRegistryAuthenticationState from "./authenticationState.ts";
 import {
   acpRegistryCurrentModelOptions,
@@ -78,6 +70,7 @@ import {
   withAcpRegistryLearnedModelOptions,
 } from "./learnedModelOptions.ts";
 
+const DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 const decodeSettings = Schema.decodeSync(AcpRegistrySettings);
 const decodeOmpSettings = Schema.decodeSync(OmpSettings);
 // Cache only successful authenticated probes so sign-in changes remain visible.
@@ -86,6 +79,20 @@ const PROBE_PROVISIONAL_TTL_MS = 30 * 1_000;
 // An agent that always reports one model should stop costing a startup every 30 seconds.
 const PROBE_PROVISIONAL_MAX_TTL_MS = 5 * 60 * 1_000;
 const REGISTRY_REFRESH_FAILURE_BACKOFF_MS = 60 * 1_000;
+
+const loadProbe = Effect.fn("AcpRegistryDriver.loadProbe")(function (
+  reason: AcpRegistryOperationError["reason"],
+) {
+  return Effect.tryPromise({
+    try: () => import("./probe.ts"),
+    catch: (cause) =>
+      new AcpRegistryOperationError({
+        reason,
+        message: "Could not load the ACP Registry module.",
+        cause,
+      }),
+  });
+});
 
 function hasProvisionalCatalog(provider: ServerProvider): boolean {
   return provider.models.filter((model) => !model.isCustom).length <= 1;
@@ -322,7 +329,7 @@ function baseSnapshot(
         officialAcpRegistryIconUrlForAgentId(input.settings.agentId));
   return {
     instanceId: input.instanceId,
-    driver: input.driverKind ?? ACP_REGISTRY_PROVIDER,
+    driver: input.driverKind ?? DRIVER_KIND,
     ...(input.displayName ? { displayName: input.displayName } : {}),
     ...(input.accentColor ? { accentColor: input.accentColor } : {}),
     ...(iconUrl ? { iconUrl } : {}),
@@ -697,20 +704,17 @@ const makeAcpProviderDriver = (
       environment,
       hostEnvironment,
     );
-    const orchestrationAdapter = yield* createAcpRegistryAdapter(
-      { instanceId, displayName, accentColor, environment, enabled, config },
-      driverKind,
-    ).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: driverKind,
-            instanceId,
-            detail: "Failed to build ACP Registry orchestration adapter.",
-            cause,
-          }),
-      ),
-    );
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
+      instanceId,
+      driver: driverKind,
+      planSelectionTransition: (transition) => Effect.succeed(acpSelectionTransition(transition)),
+      loadModule: () => import("./adapter.ts"),
+      create: ({ createAcpRegistryAdapter }) =>
+        createAcpRegistryAdapter(
+          { instanceId, displayName, accentColor, environment, enabled, config },
+          driverKind,
+        ),
+    });
     const readinessInput = {
       ...identity,
       settings: effectiveConfig,
@@ -880,7 +884,10 @@ const makeAcpProviderDriver = (
           },
         },
         (input) =>
-          probeAcpRegistryConfiguration(input).pipe(
+          loadProbe("probe_failed").pipe(
+            Effect.flatMap(({ probeAcpRegistryConfiguration }) =>
+              probeAcpRegistryConfiguration(input),
+            ),
             Effect.tap((result) =>
               Ref.set(modelsFromSelectRef, result.modelsFromModelSelect === true),
             ),
@@ -1251,7 +1258,17 @@ const makeAcpProviderDriver = (
         : provided;
     };
 
-    const controller = yield* AcpRegistryAuth.makeAcpRegistryAuth({
+    const { makeAcpRegistryAuth } = yield* Effect.tryPromise({
+      try: () => import("./auth.ts"),
+      catch: (cause) =>
+        new ProviderDriverError({
+          driver: driverKind,
+          instanceId,
+          detail: "Could not load ACP Registry authentication.",
+          cause,
+        }),
+    });
+    const controller = yield* makeAcpRegistryAuth({
       instanceId,
       settings: effectiveConfig,
       cwd: host.paths.cwd,
@@ -1306,55 +1323,78 @@ const makeAcpProviderDriver = (
         )
         .pipe(Effect.andThen(hasRegistryAgent ? catalog.invalidateIndex() : Effect.void)),
       orchestrationAdapter,
-      textGeneration: yield* makeAcpRegistryTextGeneration({
-        instanceId,
-        settings: effectiveConfig,
-        environment: processEnvironment,
+      textGeneration: yield* makeLazyProviderTextGeneration({
+        driver: driverKind,
+        load: Effect.promise(() => import("./textGeneration.ts")).pipe(
+          Effect.flatMap(({ makeAcpRegistryTextGeneration }) =>
+            makeAcpRegistryTextGeneration({
+              instanceId,
+              settings: effectiveConfig,
+              environment: processEnvironment,
+            }),
+          ),
+        ),
       }),
       acpSessionManagement: {
         listSessions: (input) =>
           provideAcpManagementServices(
             sessionPages.list(input, (cursor) =>
-              listAcpRegistrySessions({
-                instanceId,
-                settings: effectiveConfig,
-                cwd: input.cwd,
-                environment: processEnvironment,
-                ...(cursor === undefined ? {} : { cursor }),
-              }),
+              loadProbe("probe_failed").pipe(
+                Effect.flatMap(({ listAcpRegistrySessions }) =>
+                  listAcpRegistrySessions({
+                    instanceId,
+                    settings: effectiveConfig,
+                    cwd: input.cwd,
+                    environment: processEnvironment,
+                    ...(cursor === undefined ? {} : { cursor }),
+                  }),
+                ),
+              ),
             ),
           ),
         deleteSession: ({ cwd, sessionId }) =>
           provideAcpManagementServices(
-            deleteAcpRegistrySession({
-              instanceId,
-              settings: effectiveConfig,
-              cwd,
-              environment: processEnvironment,
-              sessionId,
-            }),
+            loadProbe("session_delete_failed").pipe(
+              Effect.flatMap(({ deleteAcpRegistrySession }) =>
+                deleteAcpRegistrySession({
+                  instanceId,
+                  settings: effectiveConfig,
+                  cwd,
+                  environment: processEnvironment,
+                  sessionId,
+                }),
+              ),
+            ),
           ).pipe(Effect.tap(() => sessionPages.forgetSession(sessionId))),
         listProviders: (cwd) =>
           provideAcpManagementServices(
-            listAcpRegistryProviders({
-              instanceId,
-              settings: effectiveConfig,
-              cwd,
-              environment: processEnvironment,
-            }),
+            loadProbe("providers_list_failed").pipe(
+              Effect.flatMap(({ listAcpRegistryProviders }) =>
+                listAcpRegistryProviders({
+                  instanceId,
+                  settings: effectiveConfig,
+                  cwd,
+                  environment: processEnvironment,
+                }),
+              ),
+            ),
           ),
         setProvider: ({ cwd, providerId, apiType, baseUrl, headers }) =>
           provideAcpManagementServices(
-            setAcpRegistryProvider({
-              instanceId,
-              settings: effectiveConfig,
-              cwd,
-              environment: processEnvironment,
-              providerId,
-              apiType,
-              baseUrl,
-              ...(headers === undefined ? {} : { headers }),
-            }),
+            loadProbe("provider_configuration_failed").pipe(
+              Effect.flatMap(({ setAcpRegistryProvider }) =>
+                setAcpRegistryProvider({
+                  instanceId,
+                  settings: effectiveConfig,
+                  cwd,
+                  environment: processEnvironment,
+                  providerId,
+                  apiType,
+                  baseUrl,
+                  ...(headers === undefined ? {} : { headers }),
+                }),
+              ),
+            ),
           ).pipe(
             Effect.tap(() =>
               liveSnapshotSemaphore.withPermit(
@@ -1370,13 +1410,17 @@ const makeAcpProviderDriver = (
           ),
         disableProvider: ({ cwd, providerId }) =>
           provideAcpManagementServices(
-            disableAcpRegistryProvider({
-              instanceId,
-              settings: effectiveConfig,
-              cwd,
-              environment: processEnvironment,
-              providerId,
-            }),
+            loadProbe("provider_configuration_failed").pipe(
+              Effect.flatMap(({ disableAcpRegistryProvider }) =>
+                disableAcpRegistryProvider({
+                  instanceId,
+                  settings: effectiveConfig,
+                  cwd,
+                  environment: processEnvironment,
+                  providerId,
+                }),
+              ),
+            ),
           ).pipe(
             Effect.tap(() =>
               liveSnapshotSemaphore.withPermit(
@@ -1391,12 +1435,15 @@ const makeAcpProviderDriver = (
             ),
           ),
         logout: (cwd) => {
-          const logout = logoutAcpRegistry({
-            instanceId,
-            settings: effectiveConfig,
-            cwd,
-            environment: processEnvironment,
-          }).pipe(
+          const logout = loadProbe("logout_failed").pipe(
+            Effect.flatMap(({ logoutAcpRegistry }) =>
+              logoutAcpRegistry({
+                instanceId,
+                settings: effectiveConfig,
+                cwd,
+                environment: processEnvironment,
+              }),
+            ),
             Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog),
             Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
             Effect.provideService(SecureRandom.SecureRandom, random),
@@ -1435,7 +1482,7 @@ const makeAcpProviderDriver = (
   }),
 });
 
-export const AcpRegistryDriver = makeAcpProviderDriver(ACP_REGISTRY_PROVIDER, {
+export const AcpRegistryDriver = makeAcpProviderDriver(DRIVER_KIND, {
   displayName: "ACP Registry",
   snapshotOmitsDisplayName: true,
   supportsMultipleInstances: true,

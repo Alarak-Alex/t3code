@@ -88,6 +88,8 @@ export interface ProviderInstance {
       readonly sessionId: string;
     }) => Effect.Effect<void, AcpRegistryOperationError>;
   };
+  /** When the login's allowance is narrower than the session credential binding. */
+  readonly usageLimitKey?: string;
   readonly acpSessionManagement?: {
     readonly listSessions: (input: {
       readonly cwd: string;

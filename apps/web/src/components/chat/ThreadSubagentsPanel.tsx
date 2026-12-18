@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { textDirection } from "~/textDirection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   sideThreadComposer,
@@ -64,7 +65,7 @@ import {
   useReopenedRemoteTasks,
   useServerConfigs,
 } from "~/state/entities";
-import { useEnvironment, useEnvironmentProviders } from "~/state/environments";
+import { useEnvironment, useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
@@ -107,8 +108,9 @@ interface PanelCtxValue {
     "projectId" | "worktreePath" | "branch"
   > | null;
   readonly currentProject: ReturnType<typeof useProjects>[number] | undefined;
-  readonly projects: ReadonlyArray<ReturnType<typeof useProjects>[number]>;
+  readonly projectsById: ReadonlyMap<string, ReturnType<typeof useProjects>[number]>;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  readonly providersByInstanceId: ReadonlyMap<string, ServerProvider>;
   readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
   readonly openSurfaceIds: ReadonlySet<string>;
   readonly workflowMemberDescendants: ReadonlyMap<
@@ -245,7 +247,10 @@ function SubagentRowLayout(props: {
       {props.avatar}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-sm font-medium text-foreground">
+          <span
+            className="min-w-0 truncate text-sm font-medium text-foreground"
+            dir={textDirection(props.title)}
+          >
             {props.title}
           </span>
           {props.titleBadge}
@@ -463,9 +468,13 @@ function SubagentRowItem(props: {
     subagent?.origin === "app_owned" ? childShell?.modelSelection : subagent?.modelSelection;
   const providerInstanceId =
     childSelection?.instanceId ?? subagent?.providerInstanceId ?? childShell?.providerInstanceId;
-  const provider = ctx.providers?.find((entry) => entry.instanceId === providerInstanceId);
+  const provider =
+    providerInstanceId !== undefined
+      ? ctx.providersByInstanceId.get(providerInstanceId)
+      : undefined;
   const driver = provider?.driver ?? subagent?.driver;
-  const childProject = ctx.projects.find((project) => project.id === childShell?.projectId);
+  const childProject =
+    childShell?.projectId !== undefined ? ctx.projectsById.get(childShell.projectId) : undefined;
   const metadata = resolveSubagentMetadata(
     {
       model: subagent?.model ?? null,
@@ -827,7 +836,12 @@ export function ThreadSubagentsPanel(props: {
   const { threadRef } = props;
   const configs = useServerConfigs();
   if (configs.get(threadRef.environmentId) === undefined) return null;
-  return <EnabledThreadSubagentsPanel {...props} />;
+  return (
+    <EnabledThreadSubagentsPanel
+      key={`${threadRef.environmentId}:${threadRef.threadId}`}
+      {...props}
+    />
+  );
 }
 
 function EnabledThreadSubagentsPanel({
@@ -849,7 +863,7 @@ function EnabledThreadSubagentsPanel({
   const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
   const currentShell = useQuietThreadShell(threadRef);
   const descendantShells = useDescendantSubagentShells(threadRef);
-  const providersByEnvironment = useEnvironmentProviders();
+  const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const hiddenKeys = useHiddenThreadKeys();
   const allProjects = useProjects();
   const reopenedRemoteTasks = useReopenedRemoteTasks(threadRef);
@@ -874,7 +888,15 @@ function EnabledThreadSubagentsPanel({
     resolve: m,
   });
 
-  const projects = allProjects.filter((project) => project.environmentId === environmentId);
+  const projectsById = new Map<string, ReturnType<typeof useProjects>[number]>();
+  for (const project of allProjects) {
+    if (project.environmentId === environmentId) projectsById.set(project.id, project);
+  }
+  const providers = providersByEnvironment.get(environmentId);
+  const providersByInstanceId = new Map<string, ServerProvider>();
+  for (const provider of providers ?? []) {
+    providersByInstanceId.set(provider.instanceId, provider);
+  }
   const openInMain = (targetThreadId: ThreadId) => {
     if (targetThreadId === threadId) return;
     void navigate({
@@ -1001,9 +1023,13 @@ function EnabledThreadSubagentsPanel({
         value={{
           threadRef,
           currentThread,
-          currentProject: projects.find((project) => project.id === currentThread?.projectId),
-          projects,
-          providers: providersByEnvironment.get(environmentId),
+          currentProject:
+            currentThread?.projectId !== undefined
+              ? projectsById.get(currentThread.projectId)
+              : undefined,
+          projectsById,
+          providers,
+          providersByInstanceId,
           providersByEnvironment,
           openSurfaceIds: new Set(openSurfaces.map((surface) => surface.id)),
           workflowMemberDescendants: overview.workflowMemberDescendants,

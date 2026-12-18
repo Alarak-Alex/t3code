@@ -33,6 +33,7 @@ export const bridgeError = (cause: unknown): AcpMcpBridgeError =>
 export interface JsonRpcEnvelope {
   readonly id?: unknown;
   readonly method?: unknown;
+  readonly params?: unknown;
   readonly error?: unknown;
   readonly result?: unknown;
 }
