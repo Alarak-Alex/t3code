@@ -2,7 +2,7 @@ import {
   ChatAttachmentId,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { ProviderCredentialError } from "@t3tools/provider-core/server/errors";
 import * as Digest from "effect/crypto/Digest";
@@ -11,7 +11,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { createAttachmentId, resolveAttachmentPath } from "../attachmentStore.ts";
+import {
+  canReadThreadAttachment,
+  createAttachmentId,
+  resolveAttachmentPath,
+} from "../attachmentStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
@@ -96,6 +100,7 @@ export const layer = Layer.effect(
           Effect.orElseSucceed(() => undefined),
         );
       }),
+      canReadThreadAttachment: canReadThreadAttachment(fileSystem, config.attachmentsDir),
       // DocumentText owns the path-resolution span.
       resolveExtractedTextPath: Effect.fnUntraced(
         function* (path) {

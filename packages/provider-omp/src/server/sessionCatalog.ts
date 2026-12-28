@@ -2,7 +2,7 @@ import {
   AcpRegistryListSessionsResult,
   AcpRegistryOperationError,
   type AcpRegistrySession,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/acpRegistry";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

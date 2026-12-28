@@ -1,4 +1,4 @@
-import type { ServerProviderSlashCommand } from "@t3tools/contracts";
+import type { ServerProviderSlashCommand } from "@t3tools/contracts/server";
 
 export const ompSessionCommands = [
   { name: "omp:queue", description: "Show Oh My Pi's native steering and follow-up queue" },

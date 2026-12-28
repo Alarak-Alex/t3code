@@ -1,9 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type EnvironmentId,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
+import { type OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 import { useComposerDraftStore } from "../../composerDraftStore";

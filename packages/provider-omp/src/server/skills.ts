@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@t3tools/contracts";
+import type { ServerProviderSkill } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 
 const SkillList = Schema.fromJsonString(

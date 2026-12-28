@@ -1,9 +1,17 @@
 import * as NodeUtil from "node:util";
 import {
-  type ModelSelection,
   type NodeId,
-  type OrchestrationV2ConversationMessage,
   type PlanId,
+  type ProviderTurnId,
+  type RunId,
+  RuntimeRequestId,
+  type ThreadId,
+  type TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  type OrchestrationV2ConversationMessage,
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ProviderTurn,
@@ -11,16 +19,10 @@ import {
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2Subagent,
   type OrchestrationV2UserInputQuestion,
-  type ProviderTurnId,
-  type RunId,
-  RuntimeRequestId,
-  type ProviderInstanceId,
-  type ThreadId,
-  type TurnItemId,
   parseGoalCommand,
-  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type ServerProviderSlashCommand,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProviderSlashCommand } from "@t3tools/contracts/server";
 import {
   isProviderNativeImageAttachment,
   providerMessageTextWithAttachmentPaths,

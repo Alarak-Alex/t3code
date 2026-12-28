@@ -1,11 +1,7 @@
-import type {
-  BackgroundScope,
-  ChatAttachment,
-  ChatImageAttachment,
-  ThreadId,
-  ServerSettings,
-  ServerSettingsError,
-} from "@t3tools/contracts";
+import type { BackgroundScope } from "@t3tools/contracts/background";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment, ChatImageAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ServerSettings, ServerSettingsError } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
@@ -59,6 +55,11 @@ export class ProviderHost extends Context.Service<
       readonly mimeType: string;
       readonly bytes: Uint8Array;
     }) => Effect.Effect<ChatImageAttachment | undefined>;
+    /** Whether the absolute path is a file attached to this thread, or the text taken from one. */
+    readonly canReadThreadAttachment?: (
+      threadId: ThreadId,
+      attachmentPath: string,
+    ) => Effect.Effect<boolean>;
     readonly resolveExtractedTextPath?: (path: string) => Effect.Effect<string | undefined>;
     /**
      * Counts a running agent for local server discovery, so listeners carrying its

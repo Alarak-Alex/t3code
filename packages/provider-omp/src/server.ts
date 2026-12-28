@@ -3,7 +3,7 @@ import {
   type ServerProvider,
   type ServerProviderModel,
   type ServerProviderSlashCommand,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,

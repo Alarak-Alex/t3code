@@ -1,4 +1,4 @@
-import type { OrchestrationV2SecretRequestField } from "@t3tools/contracts";
+import type { OrchestrationV2SecretRequestField } from "@t3tools/contracts/orchestrationV2";
 import { parse, type DefaultTreeAdapterTypes } from "parse5";
 
 type Element = DefaultTreeAdapterTypes.Element;

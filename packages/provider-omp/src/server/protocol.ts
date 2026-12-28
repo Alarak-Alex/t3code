@@ -4,10 +4,9 @@ import type {
   OrchestrationV2PlanStep,
   OrchestrationV2ProviderGoal,
   OrchestrationV2ProviderTurnTokenUsage,
-  RuntimeMode,
-  ServerProviderModel,
-  ServerProviderSlashCommand,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProviderModel, ServerProviderSlashCommand } from "@t3tools/contracts/server";
 import { array, record, string } from "./rpc.ts";
 
 export const ompRuntimeModes = ["approval-required", "full-access"] as const;

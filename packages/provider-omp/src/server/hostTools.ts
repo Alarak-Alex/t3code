@@ -1,6 +1,7 @@
 import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
 import { mcpToolSession } from "@t3tools/shared/mcpToolSession";
-import type { ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Scope from "effect/Scope";
