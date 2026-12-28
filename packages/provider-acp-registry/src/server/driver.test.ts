@@ -585,7 +585,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   const { id, method, params } = JSON.parse(line);
   if (id === undefined) return;
   if (method === "initialize") {
-    const agentCapabilities = process.argv[3] === "resume" ? { loadSession: true } : {};
+    const agentCapabilities = process.argv[3] === "resume" ? { loadSession: true }
+      : process.argv[3] === "providers" ? { providers: {} } : {};
     send({
       id,
       result: { protocolVersion: 1, agentCapabilities, authMethods: [], agentInfo: { name: "fake", version: "1.5.9" } },
@@ -954,10 +955,7 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
       const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "acp-driver-" });
       const agentPath = path.join(directory, "agent.mjs");
       const modelsPath = path.join(directory, "models.json");
-      yield* fileSystem.writeFileString(
-        agentPath,
-        fakeAgentSource.replace("agentCapabilities: {}", "agentCapabilities: { providers: {} }"),
-      );
+      yield* fileSystem.writeFileString(agentPath, fakeAgentSource);
       // The probe session, opened in the server's directory, reports the first model as current.
       yield* fileSystem.writeFileString(
         modelsPath,
@@ -994,7 +992,7 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
             resolve: () =>
               Effect.succeed({
                 distribution: "npx" as const,
-                spawn: { command: process.execPath, args: [agentPath, modelsPath] },
+                spawn: { command: process.execPath, args: [agentPath, modelsPath, "providers"] },
               }),
           }),
         );
