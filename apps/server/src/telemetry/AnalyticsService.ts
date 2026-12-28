@@ -667,10 +667,11 @@ export const layerDisabled = Layer.succeed(AnalyticsService, {
     lockedBy: "environment",
   } as const),
   statusChanges: Stream.empty,
-  recordError: () => Effect.succeed(false),
-  setTier: () =>
+  recordError: Effect.fn("AnalyticsService.recordError")(() => Effect.succeed(false)),
+  setTier: Effect.fn("AnalyticsService.setTier")(() =>
     Effect.fail(new TelemetryLockedError({ lockedBy: "environment", effectiveTier: "off" })),
-  watchOwners: () => Effect.void,
+  ),
+  watchOwners: Effect.fn("AnalyticsService.watchOwners")(() => Effect.void),
   record: Effect.fn("AnalyticsService.record")(() => Effect.succeed(false)),
   recordOwners: Effect.fn("AnalyticsService.recordOwners")(() => Effect.void),
   flush: Effect.void,
